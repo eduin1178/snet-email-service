@@ -1,9 +1,11 @@
+using Core.Infrastructure.Persistence;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
+builder.AddPersistence();
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
@@ -22,23 +24,8 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-string[] summaries = ["Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"];
-
+// Los módulos registran sus endpoints bajo /api/v1 (ver skill `module-structure`).
 var api = app.MapGroup("/api");
-
-api.MapGet("weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
 
 // Unknown /api routes return 404 instead of falling through to the SPA.
 api.MapFallback(() => Results.NotFound());
@@ -52,8 +39,3 @@ app.UseFileServer();
 app.MapFallbackToFile("index.html");
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

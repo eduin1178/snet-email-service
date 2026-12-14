@@ -1,42 +1,37 @@
-import { Link, Outlet, createRootRoute } from '@tanstack/react-router'
+import type { QueryClient } from '@tanstack/react-query'
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
+import {
+  Link,
+  Outlet,
+  createRootRouteWithContext,
+} from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 
-export const Route = createRootRoute({
+export type RouterContext = {
+  queryClient: QueryClient
+}
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
   notFoundComponent: () => (
-    <p className="text-slate-600">Página no encontrada.</p>
+    <p className="text-muted-foreground">Página no encontrada.</p>
   ),
 })
 
-const linkClass =
-  'rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-
 function RootLayout() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="bg-background text-foreground min-h-screen">
+      <header className="border-b">
         <nav className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-          <span className="mr-4 text-lg font-semibold">Email</span>
-          <Link
-            to="/"
-            className={linkClass}
-            activeProps={{ className: 'bg-slate-100 text-slate-900' }}
-            activeOptions={{ exact: true }}
-          >
-            Inicio
-          </Link>
-          <Link
-            to="/weather"
-            className={linkClass}
-            activeProps={{ className: 'bg-slate-100 text-slate-900' }}
-          >
-            Clima
+          <Link to="/" className="mr-4 text-lg font-semibold">
+            Email
           </Link>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Outlet />
       </main>
+      <ReactQueryDevtools buttonPosition="bottom-left" />
       <TanStackRouterDevtools position="bottom-right" />
     </div>
   )
