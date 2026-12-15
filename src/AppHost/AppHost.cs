@@ -40,7 +40,9 @@ var mailpit = builder.AddMailPit("mailpit")
     .WithExternalHttpEndpoints()
     .PublishAsDockerComposeService((_, service) =>
     {
-        service.Ports = ["${MAILPIT_HOST_PORT:-8025}:8025"];
+        // Solo en la interfaz local del host: la UI de Mailpit no tiene autenticación y muestra todos
+        // los correos capturados (enlaces de restablecimiento incluidos).
+        service.Ports = ["127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"];
         service.Restart = "unless-stopped";
     });
 
