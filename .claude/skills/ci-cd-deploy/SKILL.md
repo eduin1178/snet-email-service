@@ -17,11 +17,12 @@ description: Estándar de CI/CD con GitHub Actions (build, tests, contrato y có
 2. **Seguridad en cada PR** (bloquea si hay hallazgos altos/críticos):
    - `dotnet list package --vulnerable --include-transitive` (falla si hay resultados).
    - `npm audit --audit-level=high` en `src/Web`.
-   - CodeQL (`github/codeql-action`) para `csharp` y `javascript-typescript`.
+   - CodeQL (`github/codeql-action`) para `csharp` y `javascript-typescript`. Requiere repositorio público (en privados exige GitHub Code Security) y el job necesita `actions: read` además de `security-events: write`.
+   - En el repositorio: escaneo de secretos con bloqueo de push y alertas de Dependabot activados.
 3. **Imágenes sin Dockerfiles propios**: `api`, `worker` y `migrations` las construye Aspire con el SDK de .NET; la SPA va en el `wwwroot` de `api` (`PublishWithContainerFiles`). `release.yml` (push a `main`) define `REGISTRY_ENDPOINT=ghcr.io`, `REGISTRY_REPOSITORY=<owner>/<repo>` y `APP_VERSION=sha-<commit>` y ejecuta `aspire do push`: el AppHost agrega el registro y el tag inmutable solo si esas variables existen.
 4. Autenticación a GHCR con `GITHUB_TOKEN` (`permissions: packages: write`).
 5. **Despliegue = docker-compose generado por Aspire** (`aspire publish`), el mismo en todos los entornos:
-   - Local (Docker Desktop, contenedores Linux): `aspire deploy --environment local` genera `aspire-output/` (compose + `.env.local` con secretos generados, ignorado por git), construye las imágenes y hace `docker compose up -d`. Api y SPA en `http://localhost:8180` (`API_HOST_PORT`), Mailpit en `8025`, dashboard en `18888`. Se baja con `aspire destroy --environment local`.
+   - Local (Docker Desktop, contenedores Linux): `aspire deploy --environment local` genera `aspire-output/` (compose + `.env.local` con secretos generados, ignorado por git), construye las imágenes y hace `docker compose up -d`. Api y SPA en `http://localhost:8180` (`API_HOST_PORT`), Mailpit en `127.0.0.1:8025` (sin autenticación: nunca en todas las interfaces), dashboard en `18888`. Se baja con `aspire destroy --environment local`.
    - Dokploy: `release.yml` sube el compose como artefacto y llama al webhook `DOKPLOY_WEBHOOK_URL` solo si el secret existe.
    - `migrations` corre primero (`service_completed_successfully`) y solo cuando postgres está sano (`service_healthy`); si falla, api y worker no arrancan.
 6. Los servicios corren con `ASPNETCORE_ENVIRONMENT=Production` en todo despliegue (sin Scalar ni páginas de desarrollo), con `/health` y política de reinicio. Secretos como variables de entorno (Dokploy) o `.env.<entorno>`, nunca en el repositorio.

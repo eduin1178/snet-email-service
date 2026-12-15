@@ -277,3 +277,7 @@ Decisiones y hallazgos que cambiaron el plan, con su motivo:
 | Layout `_auth` | Vacío en F0 | Se crea en F1 con el login | TanStack Router no admite un layout sin rutas hijas (choca con `/`) |
 | E2E en CI | `aspire run` | `aspire deploy --environment ci` (compose) | Mismo artefacto que producción y puerto fijo |
 | Tests de integración | Paralelos por clase | Secuenciales | Comparten la base y Respawn la limpia antes de cada test |
+| Visibilidad del repositorio | Privado | Público, con escaneo de secretos, bloqueo de push con secretos y alertas de Dependabot | CodeQL en repositorios privados exige GitHub Code Security (solo organizaciones Team/Enterprise). Decidido contigo: opción C |
+| Permisos de CodeQL | `contents: read`, `security-events: write` | + `actions: read` | El analizador consulta el run para subir los resultados |
+| Mailpit en el compose | Puerto `8025` en todas las interfaces | `127.0.0.1:8025` | Hallazgo de `security-audit`: su UI no tiene autenticación y muestra los correos capturados |
+| SPA en `aspire run` | Puerto dinámico | Puerto fijo `5173` (proxy de Aspire) | Es la URL por defecto de Playwright (`npm run test:e2e`) |
