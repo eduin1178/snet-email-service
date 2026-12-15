@@ -1,3 +1,5 @@
+/// <reference types="vitest/config" />
+import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -11,6 +13,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   server: {
     proxy: {
       // Proxy API calls to the Api service. Aspire injects API_HTTPS / API_HTTP
@@ -20,6 +25,20 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // SignalR (skill `realtime`).
+      '/hubs': {
+        target: process.env.API_HTTPS || process.env.API_HTTP,
+        changeOrigin: true,
+        secure: false,
+        ws: true,
+      },
     },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    css: false,
   },
 })

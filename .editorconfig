@@ -387,3 +387,27 @@ dotnet_naming_style.s_camelcase.required_suffix =
 dotnet_naming_style.s_camelcase.word_separator = 
 dotnet_naming_style.s_camelcase.capitalization = camel_case
 
+
+# Tests: los nombres siguen la convención Metodo_Escenario_Resultado (ver skill `backend-unit-tests`).
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+# CA1716 (nombres que coinciden con palabras reservadas de otros lenguajes .NET): la solución es solo C# y no
+# expone bibliotecas para Visual Basic. Los nombres `Core.Shared` y `Error` son parte del diseño (CLAUDE.md).
+[*.cs]
+dotnet_diagnostic.CA1716.severity = none
+
+# Migraciones de EF Core: código generado por `dotnet ef` (nombres con marca de tiempo, sin documentación).
+# No se edita a mano; los analizadores no aplican.
+[src/Core/Infrastructure/Persistence/Migrations/**.cs]
+generated_code = true
+
+# Código de los handlers que genera Wolverine (`codegen write`). No se edita a mano; los analizadores no aplican.
+[src/Core/Internal/Generated/**.cs]
+generated_code = true
+
+# APIs de Aspire en evaluación que usa el despliegue: registro de contenedores (ASPIRECOMPUTE003) y tag remoto de
+# imagen (ASPIREPIPELINES003). Solo en el AppHost; revisar al actualizar Aspire por si cambian o se estabilizan.
+[src/AppHost/**.cs]
+dotnet_diagnostic.ASPIRECOMPUTE003.severity = none
+dotnet_diagnostic.ASPIREPIPELINES003.severity = none

@@ -9,68 +9,133 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as WeatherRouteImport } from './routes/weather'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppForbiddenRouteImport } from './routes/_app/forbidden'
+import { Route as AppSamplesNotesIndexRouteImport } from './routes/_app/samples/notes/index'
+import { Route as AppSamplesNotesNewRouteImport } from './routes/_app/samples/notes/new'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WeatherRoute = WeatherRouteImport.update({
-  id: '/weather',
-  path: '/weather',
-  getParentRoute: () => rootRouteImport,
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppForbiddenRoute = AppForbiddenRouteImport.update({
+  id: '/forbidden',
+  path: '/forbidden',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSamplesNotesIndexRoute = AppSamplesNotesIndexRouteImport.update({
+  id: '/samples/notes/',
+  path: '/samples/notes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSamplesNotesNewRoute = AppSamplesNotesNewRouteImport.update({
+  id: '/samples/notes/new',
+  path: '/samples/notes/new',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/weather': typeof WeatherRoute
+  '/': typeof AppIndexRoute
+  '/forbidden': typeof AppForbiddenRoute
+  '/samples/notes/new': typeof AppSamplesNotesNewRoute
+  '/samples/notes/': typeof AppSamplesNotesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/weather': typeof WeatherRoute
+  '/forbidden': typeof AppForbiddenRoute
+  '/': typeof AppIndexRoute
+  '/samples/notes/new': typeof AppSamplesNotesNewRoute
+  '/samples/notes': typeof AppSamplesNotesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/weather': typeof WeatherRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_app/forbidden': typeof AppForbiddenRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/samples/notes/new': typeof AppSamplesNotesNewRoute
+  '/_app/samples/notes/': typeof AppSamplesNotesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/weather'
+  fullPaths: '/' | '/forbidden' | '/samples/notes/new' | '/samples/notes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/weather'
-  id: '__root__' | '/' | '/weather'
+  to: '/forbidden' | '/' | '/samples/notes/new' | '/samples/notes'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_app/forbidden'
+    | '/_app/'
+    | '/_app/samples/notes/new'
+    | '/_app/samples/notes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  WeatherRoute: typeof WeatherRoute
+  AppRoute: typeof AppRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/weather': {
-      id: '/weather'
-      path: '/weather'
-      fullPath: '/weather'
-      preLoaderRoute: typeof WeatherRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_app/': {
+      id: '/_app/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/forbidden': {
+      id: '/_app/forbidden'
+      path: '/forbidden'
+      fullPath: '/forbidden'
+      preLoaderRoute: typeof AppForbiddenRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/samples/notes/': {
+      id: '/_app/samples/notes/'
+      path: '/samples/notes'
+      fullPath: '/samples/notes/'
+      preLoaderRoute: typeof AppSamplesNotesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/samples/notes/new': {
+      id: '/_app/samples/notes/new'
+      path: '/samples/notes/new'
+      fullPath: '/samples/notes/new'
+      preLoaderRoute: typeof AppSamplesNotesNewRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppForbiddenRoute: typeof AppForbiddenRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppSamplesNotesNewRoute: typeof AppSamplesNotesNewRoute
+  AppSamplesNotesIndexRoute: typeof AppSamplesNotesIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppForbiddenRoute: AppForbiddenRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppSamplesNotesNewRoute: AppSamplesNotesNewRoute,
+  AppSamplesNotesIndexRoute: AppSamplesNotesIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  WeatherRoute: WeatherRoute,
+  AppRoute: AppRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
