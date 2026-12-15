@@ -4,6 +4,7 @@ using Core.Shared.Pagination;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,9 @@ namespace Core.Modules.Samples;
 public static class ListNotes
 {
     // Página por cursor: `cursor` es el Id de la última nota recibida; las más recientes primero.
-    public sealed record Request(Guid? Cursor, int? PageSize);
+    public sealed record Request(
+        [FromQuery(Name = "cursor")] Guid? Cursor,
+        [FromQuery(Name = "pageSize")] int? PageSize);
 
     public sealed record Item(Guid Id, string Title, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt);
 

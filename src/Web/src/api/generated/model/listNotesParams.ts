@@ -4,3 +4,8 @@
  * Api | v1
  * OpenAPI spec version: 1.0.0
  */
+
+export type ListNotesParams = {
+  cursor?: string;
+  pageSize?: number;
+};

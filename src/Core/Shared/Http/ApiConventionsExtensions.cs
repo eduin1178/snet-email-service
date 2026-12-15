@@ -10,7 +10,12 @@ public static class ApiConventionsExtensions
     public static IServiceCollection AddApiConventions(this IServiceCollection services)
     {
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+
+            // Números estrictos: el contrato OpenAPI los publica como `integer` y no como `integer | string`.
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
 
         services.AddApiProblemDetails();
 

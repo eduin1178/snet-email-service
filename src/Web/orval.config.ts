@@ -15,7 +15,8 @@ export default defineConfig({
       override: {
         mutator: { path: './src/api/http.ts', name: 'customFetch' },
         fetch: { includeHttpResponseReturnType: false },
-        query: { useQuery: true, useSuspenseQuery: true },
+        // useQuery y useMutation quedan por defecto: GET → query, el resto → mutación.
+        query: { useSuspenseQuery: true },
       },
     },
   },
