@@ -1,0 +1,71 @@
+# Release: imágenes inmutables (sha-<commit>) en GHCR y el docker-compose generado por Aspire como artefacto.
+# Si existe el secret DOKPLOY_WEBHOOK_URL, avisa a Dokploy para desplegar (ver skill `ci-cd-deploy`).
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_NOLOGO: 'true'
+
+jobs:
+  publish:
+    name: Imágenes y compose
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Aspire CLI
+        run: dotnet tool install --global aspire.cli --version 17.0.0
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Versión de la imagen
+        run: echo "APP_VERSION=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # Con REGISTRY_ENDPOINT y REGISTRY_REPOSITORY el AppHost agrega el registro de GHCR (ver AppHost.cs).
+      - name: Construir y subir imágenes
+        env:
+          REGISTRY_ENDPOINT: ghcr.io
+          REGISTRY_REPOSITORY: ${{ github.repository }}
+        run: aspire do push --non-interactive
+
+      - name: Generar docker-compose
+        env:
+          REGISTRY_ENDPOINT: ghcr.io
+          REGISTRY_REPOSITORY: ${{ github.repository }}
+        run: aspire publish -o aspire-output --non-interactive
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compose-${{ env.APP_VERSION }}
+          path: aspire-output
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Desplegar en Dokploy
+        env:
+          DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+        if: env.DOKPLOY_WEBHOOK_URL != ''
+        run: curl -fsS -X POST "$DOKPLOY_WEBHOOK_URL"

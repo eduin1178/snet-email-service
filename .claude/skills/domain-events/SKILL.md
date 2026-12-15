@@ -10,10 +10,11 @@ description: Eventos de dominio (internos al módulo) y eventos de integración 
 - Otro módulo necesita reaccionar a algo que pasó en este módulo.
 
 ## Reglas
-1. **Evento de dominio**: `internal sealed record <Entity><Hecho>DomainEvent(...) : IDomainEvent`, en el módulo. Solo lo escuchan handlers del mismo módulo.
+1. **Evento de dominio**: `public sealed record <Entity><Hecho>DomainEvent(...) : IDomainEvent`, en el módulo. Es `public` porque Wolverine solo enruta y genera código para tipos públicos; que solo lo escuchen handlers del mismo módulo lo verifican los tests de arquitectura.
 2. **Evento de integración**: `public sealed record <Entity><Hecho>(...) : IIntegrationEvent` en `Contracts/`. Es el único que escuchan otros módulos. Contiene IDs y datos mínimos, nunca entidades.
 3. Nombres en pasado: `ProjectArchived`, `InvoicePaid`.
-4. La entidad levanta el evento con `Raise(...)`. Wolverine lo publica al guardar porque está configurado `PublishDomainEventsFromEntityFrameworkCore<Entity>(e => e.DomainEvents)` con la transacción de EF Core.
+4. La entidad levanta el evento con `Raise(...)`. Wolverine lo publica al guardar (`PublishDomainEventsFromEntityFrameworkCore<Entity, IDomainEvent>`): dentro de un handler de Wolverine de forma automática y en un caso de uso solo si guarda con `IDbContextOutbox<AppDbContext>.SaveChangesAndFlushMessagesAsync` (ver `use-cases`).
+4b. El handler de un evento es `public static class <Entity><Hecho>Handler` (no `...DomainEventHandler`: el analizador CA1711 prohíbe el sufijo `EventHandler`). Corre en el Worker.
 5. Los mensajes se persisten en el outbox en la misma transacción que los cambios: o se guarda todo o nada.
 6. Un handler de dominio que debe avisar a otros módulos publica (o retorna como mensaje en cascada) el evento de integración.
 7. Handlers de eventos son idempotentes (pueden recibir el mismo evento dos veces).
@@ -22,13 +23,13 @@ description: Eventos de dominio (internos al módulo) y eventos de integración 
 ## Ejemplo
 ```csharp
 // Modules/Projects/ProjectArchivedDomainEvent.cs
-internal sealed record ProjectArchivedDomainEvent(Guid ProjectId) : IDomainEvent;
+public sealed record ProjectArchivedDomainEvent(Guid ProjectId) : IDomainEvent;
 
 // Modules/Projects/Contracts/ProjectArchived.cs
 public sealed record ProjectArchived(Guid ProjectId, Guid TenantId) : IIntegrationEvent;
 
-// Modules/Projects/ProjectArchivedDomainEventHandler.cs
-internal static class ProjectArchivedDomainEventHandler
+// Modules/Projects/ProjectArchivedHandler.cs
+public static class ProjectArchivedHandler
 {
     // El mensaje retornado se publica en cascada (outbox)
     public static async Task<ProjectArchived> Handle(
@@ -41,7 +42,7 @@ internal static class ProjectArchivedDomainEventHandler
 }
 
 // Modules/Invoices/ProjectArchivedHandler.cs (otro módulo, usa solo Contracts)
-internal static class ProjectArchivedHandler
+public static class ProjectArchivedHandler
 {
     public static Task Handle(ProjectArchived e, AppDbContext db, CancellationToken ct) => /* ... */;
 }

@@ -259,3 +259,21 @@ Se actualizan las skills y documentos que cambian con las decisiones de esta ses
 | 3 | APIs experimentales de Aspire (registro, tags remotos) | Suprimir los avisos solo en AppHost, con justificación; revisar al actualizar Aspire |
 | 4 | E2E con `aspire run` en GitHub Actions (tiempo y Docker) | Job solo en `main`; si resulta inestable, se separa como workflow manual |
 | 5 | La entidad temporal `Samples` deja una migración que hay que revertir | Tarea explícita al cerrar F1: borrar el módulo + migración `RemoveSamples` |
+
+## Desviaciones durante la implementación
+
+Decisiones y hallazgos que cambiaron el plan, con su motivo:
+
+| Tema | Plan | Implementado | Motivo |
+|---|---|---|---|
+| Código generado de Wolverine | No previsto | `TypeLoadMode.Static` en producción (código en `src/Core/Internal/Generated`, verificado en CI) y `Dynamic` en desarrollo | Wolverine 7 exige código pregenerado en Production. Decidido contigo en la entrevista |
+| Handlers y eventos de Wolverine | `internal` (skills) | `public`; los `Handler` de casos de uso llevan `[WolverineIgnore]` | Wolverine solo descubre tipos públicos (analizador WOLV0001). Excepción documentada en los tests de arquitectura |
+| Nombre del handler de un evento | `NoteCreatedDomainEventHandler` | `NoteCreatedHandler` | CA1711 prohíbe el sufijo `EventHandler` |
+| MigrationService | `MigrationWorker` en el host | `DatabaseMigrator` en Core; migra y luego provisiona Wolverine, antes de que arranque su runtime | En Docker la base no existe en el primer arranque y Wolverine valida su almacenamiento al iniciar; además el host no debe depender de `AppDbContext` |
+| Postgres | 17 | 18.6 (versión fija vigente en Aspire 17) | Versión verificada al implementar |
+| Puerto local de la Api | 8080 | 8180 (`API_HOST_PORT`) | El 8080 lo ocupa otro despliegue de Docker en tu máquina |
+| Latencia de la cola | No previsto | LISTEN/NOTIFY de PostgreSQL | El sondeo tardaba hasta 5 s; con notificaciones, unos 180 ms |
+| Migraciones | `InitialCreate` + `AddSamplesNotes` | Solo `AddSamplesNotes` | `InitialCreate` vacía no aporta; al cerrar F1, `RemoveSamples` la revierte |
+| Layout `_auth` | Vacío en F0 | Se crea en F1 con el login | TanStack Router no admite un layout sin rutas hijas (choca con `/`) |
+| E2E en CI | `aspire run` | `aspire deploy --environment ci` (compose) | Mismo artefacto que producción y puerto fijo |
+| Tests de integración | Paralelos por clase | Secuenciales | Comparten la base y Respawn la limpia antes de cada test |

@@ -13,8 +13,8 @@ description: Tests de arquitectura y convenciones con ArchUnitNET y reflexión (
 1. Proyecto `tests/ArchitectureTests`. La arquitectura se carga una vez (`static readonly Architecture`).
 2. **Aislamiento de módulos**: tipos de `Core.Modules.<A>` no dependen de `Core.Modules.<B>` salvo `Core.Modules.<B>.Contracts`.
 3. **Kernel limpio**: `Core.Shared` no depende de `Core.Modules` ni de `Core.Infrastructure`.
-4. **Hosts delgados**: `Api`, `Worker` y `MigrationService` no contienen tipos que dependan de `AppDbContext` ni de entidades.
-5. **Encapsulamiento**: entidades, handlers, validadores y configuraciones de EF son `internal`.
+4. **Hosts delgados**: `Api`, `Worker` y `MigrationService` no contienen tipos que dependan de `AppDbContext` ni de entidades (la lógica del MigrationService vive en Core).
+5. **Encapsulamiento**: entidades, handlers de casos de uso, validadores y configuraciones de EF son `internal`. **Excepción documentada**: los handlers de mensajes de Wolverine y sus mensajes son `public`, porque Wolverine solo descubre tipos públicos (hay un test que lo exige).
 6. **Convenciones (tests por reflexión/endpoints)**:
    - Todo endpoint tiene metadata de autorización (`RequirePermission`) o `AllowAnonymous` (se inspecciona `EndpointDataSource` en un test con `WebApplicationFactory`).
    - Toda tool MCP tiene `[Authorize]` y anotaciones.

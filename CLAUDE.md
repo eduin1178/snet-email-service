@@ -51,7 +51,7 @@ tests/
 - **Result pattern.** `Result`/`Result<T>` tienen conversión implícita desde `Error` y desde `T`; se mapean a ProblemDetails con `ToHttpResult()`. Las excepciones son solo para lo inesperado.
 - **Auditoría.** Los cambios de entidades los registra el interceptor; las acciones de negocio y de seguridad se registran explícitamente con `IAuditLog`.
 - **Tiempo.** Usa `TimeProvider` y `DateTimeOffset` en UTC; nunca `DateTime.Now`.
-- **Código generado.** `src/Web/src/api/generated/` (Orval) y `src/Web/openapi/` no se editan a mano.
+- **Código generado.** `src/Web/src/api/generated/` (Orval), `src/Web/openapi/`, `src/Core/Internal/Generated/` (Wolverine) y las migraciones no se editan a mano. CI falla si están desactualizados.
 - **Análisis estricto.** `TreatWarningsAsErrors` + `AnalysisLevel latest-recommended`. Nada se suprime sin justificación en `.editorconfig`.
 - **Versiones de paquetes** solo en `Directory.Packages.props` (Central Package Management).
 
@@ -63,11 +63,14 @@ dotnet build                                 # 0 warnings; genera src/Web/openap
 dotnet test --solution Email.slnx
 dotnet ef migrations add <Name> --project src/Core --startup-project src/MigrationService --output-dir Infrastructure/Persistence/Migrations
 aspire run                                   # levanta todo el entorno local
+ConnectionStrings__appdb="Host=localhost" dotnet run --project src/Worker -- codegen write   # tras cambiar handlers de Wolverine
+aspire deploy --environment local            # mismo docker-compose que Dokploy, en Docker Desktop (http://localhost:8180)
+aspire destroy --environment local           # baja el despliegue local (borra volúmenes)
 
 # Frontend (src/Web)
 npm run api:generate                         # tras cambiar endpoints (después de dotnet build)
 npm run typecheck && npm run lint && npm run format:check && npm test
-npm run test:e2e
+npm run test:e2e                             # contra aspire run; o con E2E_BASE_URL=http://localhost:8180 contra el compose
 ```
 
 ## Índice de skills (`.claude/skills/`)

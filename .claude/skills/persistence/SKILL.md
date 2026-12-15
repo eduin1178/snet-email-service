@@ -13,8 +13,8 @@ description: Acceso a datos con EF Core y PostgreSQL (AppDbContext único, confi
 1. Un solo `AppDbContext` (`Core.Infrastructure.Persistence`). Aplica todas las configuraciones con `ApplyConfigurationsFromAssembly`.
 2. Cada entidad tiene `internal sealed class <Entity>Configuration : IEntityTypeConfiguration<Entity>` en su módulo.
 3. Nombres en snake_case automáticos (`UseSnakeCaseNamingConvention`). No escribas `ToTable`/`HasColumnName` salvo excepción justificada.
-4. Concurrencia optimista con `xmin` en toda entidad modificable (`builder.Property<uint>("xmin").IsRowVersion()` o equivalente de Npgsql). Conflicto → `Error` Conflict (409).
-5. Strings con `HasMaxLength` usando la constante de la entidad. Enums como string (`HasConversion<string>()`).
+4. Concurrencia optimista con `xmin`: `AppDbContext` la aplica **por convención** a toda entidad que hereda de `Entity` (no la declares en la configuración). Un conflicto lanza `DbUpdateConcurrencyException`, que el manejador global traduce a 409.
+5. Strings con `HasMaxLength` usando la constante de la entidad. Los enums se guardan como texto por convención global (`ConfigureConventions`).
 6. Colecciones privadas: `builder.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field)`.
 7. `ITenantOwned` → filtro global por tenant e índice que empiece por `tenant_id` (ver `multitenancy`).
 8. Fechas `DateTimeOffset` (timestamptz) en UTC.
@@ -22,6 +22,8 @@ description: Acceso a datos con EF Core y PostgreSQL (AppDbContext único, confi
 10. Paginación: keyset (`CursorPage<T>`) en listas grandes ordenando por `Id` (v7 es ordenable); offset (`PagedList<T>`) solo en listas pequeñas.
 11. Actualizaciones/borrados masivos con `ExecuteUpdateAsync`/`ExecuteDeleteAsync` (no disparan interceptores: audita manualmente con `IAuditLog`).
 12. SQL manual solo parametrizado: `FromSql($"...")` / `SqlQuery<T>($"...")` con interpolación segura.
+13. `AppDbContext` se registra **sin pool** (`AddDbContext` + `EnrichNpgsqlDbContext`) para poder usar interceptores con servicios del scope, y **sin reintentos** de EF Core: Wolverine abre transacciones explícitas (outbox) y los reintentos los gobiernan sus políticas de error.
+14. Las tablas de Wolverine (`wolverine.*`) se mapean en el modelo (`MapWolverineEnvelopeStorage`) pero están excluidas de las migraciones; las provisiona el MigrationService.
 
 ## Ejemplo
 ```csharp
@@ -31,8 +33,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     {
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Name).HasMaxLength(Project.NameMaxLength).IsRequired();
-        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property<uint>("xmin").IsRowVersion();
+        // Status (enum) como texto y xmin: por convención en AppDbContext.
         builder.HasIndex(p => new { p.TenantId, p.Name }).IsUnique();
     }
 }

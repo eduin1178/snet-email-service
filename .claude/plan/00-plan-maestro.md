@@ -154,10 +154,10 @@ flowchart TD
 | Api | ProblemDetails, OpenAPI + Scalar, grupo `/api/v1`, health checks |
 | Tests | Fixture de integración (WebApplicationFactory + Testcontainers + Respawn), helpers de tracked sessions de Wolverine, reglas ArchUnitNET de módulos |
 | Frontend | Layout de la app (shell, navegación, tema claro/oscuro), páginas de error (404/403), patrones base de `routing`, `data-fetching` y `forms` |
-| CI/CD | GitHub Actions: build, tests (.NET y web), escaneo de vulnerabilidades, CodeQL. Dockerfiles, imágenes a GHCR y despliegue a **staging** en Dokploy |
+| CI/CD | GitHub Actions: build, tests (.NET y web), escaneo de vulnerabilidades, CodeQL. Imágenes a GHCR con `aspire do push` (sin Dockerfiles) y docker-compose generado por Aspire. Despliegue inicial en **Docker Desktop** con ese compose; staging en Dokploy cuando exista el VPS |
 | Entorno | `aspire run` verificado de punta a punta |
 
-**Salida:** un módulo de ejemplo interno (o el primer slice real de F1) recorre todo el flujo; el pipeline despliega a staging.
+**Salida:** un módulo de ejemplo interno (Samples) recorre todo el flujo; el compose de Aspire corre en Docker Desktop y el pipeline publica imágenes y compose listos para Dokploy.
 
 ---
 
@@ -343,4 +343,4 @@ Cada decisión de la sesión de definición, con la fase en que se implementa:
 | 4 | Rendimiento del fan-out masivo y límites de SES | F7, F10 | Lotes configurables, rate limit por proveedor, prueba de carga |
 | 5 | Crecimiento de las tablas de eventos | F4, F5, F8 | Particiones mensuales + retención desde la creación de la tabla |
 | 6 | Paquetes MCP sin target net11.0 (usan net10.0) | F2 | Funciona por compatibilidad; vigilar las versiones del SDK |
-| 7 | Disponibilidad del VPS y de los servicios gestionados para staging | F0 | Confirmar la infraestructura antes de cerrar F0 |
+| 7 | VPS para staging aún no disponible (confirmado en F0) | F0 → F1 | Despliegue inicial en Docker Desktop con el mismo compose; staging se activa con el secret `DOKPLOY_WEBHOOK_URL` sin cambiar código |

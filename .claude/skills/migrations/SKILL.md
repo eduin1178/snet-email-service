@@ -14,7 +14,8 @@ description: Migraciones de EF Core, MigrationService y tablas particionadas por
    `dotnet ef migrations add <Name> --project src/Core --startup-project src/MigrationService --output-dir Infrastructure/Persistence/Migrations`
 2. Nombre en PascalCase descriptivo: `AddProjectArchivedAt`, no `Update1`.
 3. Revisa siempre el archivo generado antes de seguir: renombres detectados como drop+add, pérdida de datos, índices.
-4. Las migraciones las aplica **solo** `MigrationService` (Aspire lo ejecuta antes de Api/Worker con `WaitForCompletion`; en producción es un contenedor de un solo uso previo al despliegue).
+4. Las migraciones las aplica **solo** `MigrationService` (Aspire lo ejecuta antes de Api/Worker con `WaitForCompletion`; en el compose, `service_completed_successfully`). Su lógica vive en Core (`DatabaseMigrator`): migra (crea la base si no existe) y después provisiona el almacenamiento de Wolverine, antes de que arranque el runtime de Wolverine.
+4b. Los archivos de `Infrastructure/Persistence/Migrations` son código generado (`generated_code = true` en `.editorconfig`): no se editan a mano salvo `migrationBuilder.Sql(...)` justificado.
 5. Migraciones compatibles hacia atrás (expand/contract): agregar columna nullable → desplegar → backfill → hacer requerida en otra migración.
 6. Nunca edites una migración ya aplicada en otro entorno; crea una nueva.
 7. **Tablas de alto volumen**: particionadas por rango mensual sobre la columna de fecha. EF Core no crea particiones: créalas con `migrationBuilder.Sql(...)` en la migración (tabla padre `PARTITION BY RANGE`), y la PK debe incluir la columna de partición.

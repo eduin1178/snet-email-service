@@ -16,14 +16,14 @@ description: Diseño de entidades ricas (Entity, Guid v7, setters privados, fact
 4. Cambios de estado solo mediante métodos con verbo de negocio (`Archive`, `Rename`) que devuelven `Result`.
 5. Las invariantes (estado válido, transiciones) viven aquí, no en el handler.
 6. Errores en `internal static class <Entity>Errors` con `Error` de código estable: `"projects.project.not_found"`.
-7. Implementa `ITenantOwned` si pertenece a un tenant y `IAuditable` si requiere auditoría de cambios.
+7. Implementa `ITenantOwned` si pertenece a un tenant. Si requiere auditoría de cambios hereda de `AuditableEntity` (implementa `IAuditable`; el interceptor llena las fechas y el autor).
 8. Cambios relevantes levantan un evento de dominio con `Raise(...)` (ver `domain-events`).
 9. La hora entra como parámetro (`DateTimeOffset now`), nunca se lee dentro de la entidad.
 10. Constantes de longitud públicas (`NameMaxLength`) reutilizadas por validador y configuración EF.
 
 ## Ejemplo
 ```csharp
-internal sealed class Project : Entity, ITenantOwned, IAuditable
+internal sealed class Project : AuditableEntity, ITenantOwned
 {
     public const int NameMaxLength = 200;
     private Project() { }

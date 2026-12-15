@@ -16,21 +16,22 @@ description: Los cuatro tipos de auditoría (cambios de entidades, eventos de se
 3. **Eventos de seguridad**: `audit.RecordSecurity("security.<área>.<verbo>", data)`: login ok/fallido, logout, cambio de rol o membresía, creación/revocación de API key, inicio/fin de suplantación.
 4. **Uso de API pública y MCP**: middleware que registra endpoint/tool, resultado, IP y duración; se encola en lote vía Wolverine a la tabla particionada `api_request_log`.
 5. Todo registro incluye `TenantId`, `UserId`, `ImpersonatorId`, `CorrelationId` (trace id de OpenTelemetry), IP y fecha; los completa `IAuditLog` desde `ITenantContext`.
-6. Auditoría de negocio, seguridad y cambios se guarda en la **misma transacción** (`SaveChangesAsync` del handler).
+6. Auditoría de negocio, seguridad y cambios se guarda en la **misma transacción** (`IDbContextOutbox<AppDbContext>.SaveChangesAndFlushMessagesAsync` del handler, ver `use-cases`).
 7. Operaciones masivas (`ExecuteUpdateAsync`/`ExecuteDeleteAsync`) no pasan por el interceptor: registra una acción de negocio con el alcance.
 8. Los registros de auditoría son de solo inserción; nadie los edita ni borra salvo la retención por particiones.
 9. `data` contiene IDs y valores no sensibles; nunca contraseñas, tokens, API keys ni contenido personal completo.
 
 ## Ejemplo
 ```csharp
-internal sealed class Handler(AppDbContext db, IAuditLog audit)
+[WolverineIgnore]
+internal sealed class Handler(IDbContextOutbox<AppDbContext> outbox, IAuditLog audit)
 {
     public async Task<Result> Handle(Request request, CancellationToken ct)
     {
         // ... cambiar entidad
         audit.RecordBusiness("projects.project.archived", nameof(Project), project.Id,
             new { request.Reason });
-        await db.SaveChangesAsync(ct); // persiste cambios + auditoría + outbox
+        await outbox.SaveChangesAndFlushMessagesAsync(ct); // persiste cambios + auditoría + outbox
         return Result.Success();
     }
 }

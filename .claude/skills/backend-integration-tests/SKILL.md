@@ -18,7 +18,10 @@ description: Tests de integración con WebApplicationFactory, PostgreSQL en Test
 6. Verifica efectos en BD con un `AppDbContext` nuevo (no el de la petición) y la auditoría registrada.
 7. Mensajería: `host.InvokeMessageAndWaitAsync(msg)` o `TrackActivity()` para esperar cascadas y afirmar mensajes enviados.
 8. MCP: `McpClient` del SDK contra el servidor de prueba; comprueba tools visibles por scope y la confirmación de las destructivas.
-9. Tests independientes y paralelizables por clase; sin datos compartidos entre tests.
+9. Tests independientes, sin datos compartidos entre tests. Como comparten la base y Respawn la limpia antes de cada test, no corren en paralelo (`parallelizeTestCollections: false` en `xunit.runner.json`).
+11. `ApiFactory` (fixture de assembly) arranca PostgreSQL, fija la cadena por variable de entorno **antes** de construir el host (Program.cs la lee al registrar servicios), aplica las migraciones y configura Wolverine en modo solo, provisionando su almacenamiento (`AddResourceSetupOnStartup`) y escuchando la cola `worker`. Así el test ve el viaje completo Api → outbox → cola → handler.
+12. En tracked sessions usa `.IncludeExternalTransports()` y busca el mensaje propio con `MessagesOf<T>()`: la cola puede traer mensajes de tests anteriores.
+13. `FakeTimeProvider` solo avanza (no se puede retroceder): compara contra `Clock.GetUtcNow()`.
 10. Aserciones con Shouldly.
 
 ## Ejemplo
@@ -50,7 +53,7 @@ public sealed class ArchiveProjectTests(ApiFactory factory) : IntegrationTest(fa
 ```
 ```csharp
 // Fixture: contenedor y Respawn
-_postgres = new PostgreSqlBuilder("postgres:17").Build();
+_postgres = new PostgreSqlBuilder("postgres:18.6").WithDatabase("appdb").Build(); // misma versión que el AppHost
 await _postgres.StartAsync();
 _respawner = await Respawner.CreateAsync(conn, new RespawnerOptions
     { DbAdapter = DbAdapter.Postgres, SchemasToInclude = ["public"] });

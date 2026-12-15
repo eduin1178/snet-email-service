@@ -11,7 +11,7 @@ description: Pruebas end-to-end con Playwright de los flujos críticos contra la
 
 ## Reglas
 1. Tests en `src/Web/e2e/<flujo>.spec.ts`; configuración en `src/Web/playwright.config.ts`.
-2. Corren contra la app completa levantada con Aspire (`aspire run`). La URL base sale de `E2E_BASE_URL`; no levantes servidores falsos.
+2. Corren contra la app completa: con `aspire run` (Vite en `http://localhost:5173`, el valor por defecto) o contra el docker-compose local (`aspire deploy --environment local`, `E2E_BASE_URL=http://localhost:8180`). En CI corren contra el compose. No levantes servidores falsos.
 3. Un flujo por archivo, del punto de vista del usuario: navegar, completar, verificar resultado visible.
 4. Localiza por rol, etiqueta o texto (`getByRole`, `getByLabel`); usa `data-testid` solo si no hay alternativa accesible.
 5. Usa las aserciones con espera automática (`await expect(locator).toBeVisible()`); nunca `page.waitForTimeout`.
