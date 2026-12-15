@@ -80,7 +80,10 @@ var worker = builder.AddDotnetProject("worker", "../Worker/Worker.csproj")
     .WithHttpHealthCheck("/health")
     .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
 
+// En `aspire run` la SPA queda en http://localhost:5173 (puerto fijo del proxy de Aspire): es la URL
+// por defecto de Playwright (`npm run test:e2e`). Vite escucha detrás en un puerto dinámico.
 var web = builder.AddViteApp("web", "../Web")
+    .WithEndpoint("http", endpoint => endpoint.Port = 5173)
     .WithReference(api)
     .WaitFor(api);
 
