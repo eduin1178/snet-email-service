@@ -1,41 +1,43 @@
+using Core.Infrastructure.Messaging;
 using Core.Infrastructure.Persistence;
+using Core.Modules.Samples;
+using Core.Shared;
+using Core.Shared.Http;
 using Scalar.AspNetCore;
 
+// Host HTTP delgado: solo composición. Toda la lógica vive en Core (ver CLAUDE.md).
 var builder = WebApplication.CreateBuilder(args);
 
-// Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
 builder.AddPersistence();
+builder.AddMessaging(MessagingRole.Api);
+builder.AddModules(
+    new SamplesModule());
 
-// Add services to the container.
-builder.Services.AddProblemDetails();
-
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddApiConventions();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 }
 
-// Los módulos registran sus endpoints bajo /api/v1 (ver skill `module-structure`).
-var api = app.MapGroup("/api");
+app.MapModules();
 
-// Unknown /api routes return 404 instead of falling through to the SPA.
-api.MapFallback(() => Results.NotFound());
+// Las rutas /api desconocidas responden 404 en vez de caer en la SPA.
+app.MapGroup("/api").MapFallback(() => TypedResults.NotFound()).AllowAnonymous();
 
 app.MapDefaultEndpoints();
 
-// Serves the React build (copied into wwwroot on publish).
+// Sirve el build de React (copiado a wwwroot al publicar).
 app.UseFileServer();
 
-// Client-side routing (TanStack Router): unknown non-API routes return index.html.
-app.MapFallbackToFile("index.html");
+// Rutas del cliente (TanStack Router): las rutas que no son de la API devuelven index.html.
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();

@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\Core\Core.csproj" />
     <ProjectReference Include="..\..\src\Api\Api.csproj" />
     <ProjectReference Include="..\..\src\Worker\Worker.csproj" />
+    <ProjectReference Include="..\..\src\MigrationService\MigrationService.csproj" />
   </ItemGroup>
 
   <ItemGroup>

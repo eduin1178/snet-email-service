@@ -1,49 +1,109 @@
+using Aspire.Hosting.Docker.Resources.ComposeNodes;
+using Aspire.Hosting.Docker.Resources.ServiceNodes;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Target environment for `aspire publish` / `aspire deploy` (generates docker-compose.yaml).
-builder.AddDockerComposeEnvironment("compose");
+// Destino de `aspire publish` / `aspire deploy`: genera el docker-compose.yaml que se despliega en local
+// (Docker Desktop, `aspire deploy --environment local`) y en Dokploy (ver skill `ci-cd-deploy`).
+builder.AddDockerComposeEnvironment("compose")
+    .WithDashboard(dashboard => dashboard.WithHostPort(18888));
 
-// Infraestructura (ver skill `aspire-infra`).
+// Infraestructura (ver skill `aspire-infra`). Versiones de imagen fijas: se actualizan a propósito, nunca solas.
 var postgres = builder.AddPostgres("postgres")
+    .WithImageTag("18.6")
     .WithDataVolume()
-    .WithPgAdmin();
+    .WithPgAdmin()
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        // Las migraciones esperan a que postgres acepte conexiones, no solo a que el contenedor inicie.
+        service.Healthcheck = new Healthcheck
+        {
+            Test = ["CMD-SHELL", "pg_isready -U postgres"],
+            Interval = "5s",
+            Timeout = "5s",
+            Retries = 12,
+            StartPeriod = "10s",
+        };
+        service.Restart = "unless-stopped";
+    });
 
 var appDb = postgres.AddDatabase("appdb");
 
 var redis = builder.AddRedis("redis")
+    .WithImageTag("8.10")
     .WithDataVolume()
-    .WithRedisInsight();
+    .WithRedisInsight()
+    .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
 
-// Solo desarrollo: recibe los correos del proveedor SMTP. En producción se usa Amazon SES.
-var mailpit = builder.AddMailPit("mailpit");
+// Servidor SMTP de desarrollo y del despliegue local: recibe los correos. En producción se usa Amazon SES.
+var mailpit = builder.AddMailPit("mailpit")
+    .WithExternalHttpEndpoints()
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        service.Ports = ["${MAILPIT_HOST_PORT:-8025}:8025"];
+        service.Restart = "unless-stopped";
+    });
 
-// Aplica las migraciones y termina; Api y Worker esperan a que finalice.
+// TEMPORAL (F0): activa el módulo Samples. Se elimina al cerrar F1.
+var samplesEnabled = builder.AddParameter("samples-enabled", "true", publishValueAsDefault: true);
+
+// Aplica las migraciones y provisiona la mensajería; luego termina. Api y Worker esperan a que finalice.
 var migrations = builder.AddDotnetProject("migrations", "../MigrationService/MigrationService.csproj")
     .WithReference(appDb)
-    .WaitFor(appDb);
+    .WaitFor(appDb)
+    .PublishAsDockerComposeService((_, service) =>
+        service.DependsOn["postgres"] = new ServiceDependency { Condition = "service_healthy" });
 
 var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
     .WithReference(appDb)
     .WithReference(redis)
+    .WithEnvironment("Samples__Enabled", samplesEnabled)
     .WaitFor(redis)
     .WaitForCompletion(migrations)
     .WithHttpHealthCheck("/health")
-    .WithExternalHttpEndpoints();
+    .WithExternalHttpEndpoints()
+    .PublishAsDockerComposeService((_, service) =>
+    {
+        // Puerto fijo en el host para el despliegue local (configurable con API_HOST_PORT).
+        service.Ports = ["${API_HOST_PORT:-8180}:${API_PORT}"];
+        service.Restart = "unless-stopped";
+    });
 
-builder.AddDotnetProject("worker", "../Worker/Worker.csproj")
+var worker = builder.AddDotnetProject("worker", "../Worker/Worker.csproj")
     .WithReference(appDb)
     .WithReference(redis)
     .WithReference(mailpit)
     .WaitFor(redis)
     .WaitForCompletion(migrations)
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .PublishAsDockerComposeService((_, service) => service.Restart = "unless-stopped");
 
 var web = builder.AddViteApp("web", "../Web")
     .WithReference(api)
     .WaitFor(api);
 
-// On publish, the Vite build output is copied into the Api's wwwroot,
-// so the Api serves the React app (same model as the Visual Studio template).
+// Al publicar, el build de Vite se copia al wwwroot de la Api: la Api sirve la SPA.
 api.PublishWithContainerFiles(web, "wwwroot");
+
+// Imágenes para el despliegue remoto. Solo en CI (release.yml), que define REGISTRY_ENDPOINT y
+// REGISTRY_REPOSITORY: sin ellos no hay registro y el despliegue local nunca sube imágenes.
+var registryEndpoint = builder.Configuration["REGISTRY_ENDPOINT"];
+var registryRepository = builder.Configuration["REGISTRY_REPOSITORY"];
+if (!string.IsNullOrWhiteSpace(registryEndpoint) && !string.IsNullOrWhiteSpace(registryRepository))
+{
+    var registry = builder.AddContainerRegistry("ghcr", registryEndpoint, registryRepository);
+    migrations.WithContainerRegistry(registry);
+    api.WithContainerRegistry(registry);
+    worker.WithContainerRegistry(registry);
+}
+
+// Tag inmutable de las imágenes (sha-<commit>) para que cada despliegue apunte a una versión exacta.
+var appVersion = builder.Configuration["APP_VERSION"];
+if (!string.IsNullOrWhiteSpace(appVersion))
+{
+    migrations.WithRemoteImageTag(appVersion);
+    api.WithRemoteImageTag(appVersion);
+    worker.WithRemoteImageTag(appVersion);
+}
 
 builder.Build().Run();
